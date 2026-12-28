@@ -372,7 +372,7 @@ static INT_PTR CALLBACK PPKParamsProc(HWND hwnd, UINT msg,
              * length, so make one up. */
             char *err = ppk_params_bad(&pp->params, true, 64);
             if (err) {
-                MessageBox(hwnd, err, "Save parameters invalid",
+                MessageBox(hwnd, err, "保存参数无效",
                            MB_OK | MB_ICONERROR);
             } else {
                 EndDialog(hwnd, 1);
@@ -774,7 +774,7 @@ static const int gotkey_ids_unconditional[] = {
 };
 static const int gotkey_ids_conditional[] = {
     IDC_PKSTATIC, IDC_KEYDISPLAY,
-    IDC_CERTSTATIC, IDC_CERTMOREINFO,
+    IDC_CERTSTATIC, IDC_CERTMOREINFO, 0
 };
 
 /*
@@ -1736,7 +1736,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
             KillTimer(hwnd, DEMO_SCREENSHOT_TIMER_ID);
             char *err = save_screenshot(hwnd, demo_screenshot_filename);
             if (err) {
-                MessageBox(hwnd, err, "Demo screenshot failure",
+                MessageBox(hwnd, err, "演示截图失败",
                            MB_OK | MB_ICONERROR);
                 sfree(err);
             }
@@ -2077,7 +2077,7 @@ static INT_PTR CALLBACK MainDlgProc(HWND hwnd, UINT msg,
                                                  strlen(passphrase));
                             if (err) {
                                 char *newerr = dupcat(
-                                    "PPK parameters invalid: ", err);
+                                    "PPK 参数无效：", err);
                                 sfree(err);
                                 err = newerr;
                                 ret = -1;

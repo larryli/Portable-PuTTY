@@ -596,7 +596,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
 #endif
 
         if (!wgs->term_hwnd) {
-            modalfatalbox("Unable to create terminal window: %s",
+            modalfatalbox("无法创建终端窗口: %s",
                           win_strerror(GetLastError()));
         }
         memset(&wgs->dpi_info, 0, sizeof(struct _dpi_info));
@@ -764,7 +764,7 @@ int WINAPI WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
             AppendMenu(m, MF_ENABLED, IDM_RECONF, "修改设置(&G)...");
             AppendMenu(m, MF_SEPARATOR, 0, 0);
             AppendMenu(m, MF_ENABLED, IDM_COPYALL, "复制所有内容到剪贴板(&O)");
-            AppendMenu(m, MF_ENABLED, IDM_CLRSB, "清除滚动条(&L)");
+            AppendMenu(m, MF_ENABLED, IDM_CLRSB, "清除回滚(&L)");
             AppendMenu(m, MF_ENABLED, IDM_RESET, "重置终端(&T)");
             AppendMenu(m, MF_SEPARATOR, 0, 0);
             AppendMenu(m, (conf_get_int(wgs->conf, CONF_resize_action)
@@ -966,7 +966,7 @@ bool handle_special_filemapping_cmdline(char *p, Conf *conf)
     BinarySource src[1];
     BinarySource_BARE_INIT(src, cp, cpsize);
     if (!conf_deserialise(conf, src))
-        modalfatalbox("Serialised configuration data was invalid");
+        modalfatalbox("序列化配置数据无效");
     UnmapViewOfFile(cp);
     CloseHandle(filemap);
     return true;
@@ -1194,7 +1194,7 @@ static void win_seat_connection_fatal(Seat *seat, const char *msg)
 static void win_seat_nonfatal(Seat *seat, const char *msg)
 {
     WinGuiSeat *wgs = container_of(seat, WinGuiSeat, seat);
-    char *title = dupprintf("%s Error", appname);
+    char *title = dupprintf("%s 错误", appname);
     show_mouseptr(wgs, true);
     MessageBox(wgs->term_hwnd, msg, title, MB_ICONERROR | MB_OK);
     sfree(title);
@@ -1511,16 +1511,32 @@ static void init_fonts(WinGuiSeat *wgs, int pick_width, int pick_height)
         memset(&info, 0xFF, sizeof(info));
 
         /* !!! Yes the next line is right */
-        if (cset == OEM_CHARSET)
-            wgs->ucsdata.font_codepage = GetOEMCP();
-        else if (TranslateCharsetInfo ((DWORD *)(ULONG_PTR)cset,
+        if (cset == OEM_CHARSET) {
+            DWORD oemcp = GetOEMCP();
+            if (oemcp == CP_UTF8) {
+                /* A UTF-8 active code page can make GetOEMCP() report
+                 * CP_UTF8; the OEM screen font is then a UTF-8 font, so
+                 * treat its codepage as UTF-8 and disable the DBCS
+                 * direct-to-font path. On a normal Chinese system the
+                 * OEM code page is still 936 and nothing changes. */
+                wgs->ucsdata.font_codepage = CP_UTF8;
+            } else {
+                wgs->ucsdata.font_codepage = oemcp;
+            }
+        } else if (TranslateCharsetInfo ((DWORD *)(ULONG_PTR)cset,
                                        &info, TCI_SRCCHARSET))
             wgs->ucsdata.font_codepage = info.ciACP;
         else
             wgs->ucsdata.font_codepage = -1;
 
-        GetCPInfo(wgs->ucsdata.font_codepage, &cpinfo);
-        wgs->ucsdata.dbcs_screenfont = (cpinfo.MaxCharSize > 1);
+        if (wgs->ucsdata.font_codepage == CP_UTF8) {
+            /* GetCPInfo() rejects CP_UTF8 (it won't fill cpinfo), so
+             * don't run the DBCS screen-font path for a UTF-8 font. */
+            wgs->ucsdata.dbcs_screenfont = false;
+        } else {
+            GetCPInfo(wgs->ucsdata.font_codepage, &cpinfo);
+            wgs->ucsdata.dbcs_screenfont = (cpinfo.MaxCharSize > 1);
+        }
     }
 
     f(FONT_UNDERLINE, font->charset, fw_dontcare, true);
@@ -2119,7 +2135,7 @@ static void exit_callback(void *vctx)
              * we should not generate this informational one. */
             if (exitcode != INT_MAX) {
                 show_mouseptr(wgs, true);
-                MessageBox(wgs->term_hwnd, "Connection closed by remote host",
+                MessageBox(wgs->term_hwnd, "连接被远程主机关闭",
                            appname, MB_OK | MB_ICONINFORMATION);
             }
         }
@@ -2346,7 +2362,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT message,
           }
           case IDM_RESTART:
             if (!wgs->backend) {
-                lp_eventlog(&wgs->logpolicy, "----- Session restarted -----");
+                lp_eventlog(&wgs->logpolicy, "----- 会话已重启 -----");
                 term_pwron(wgs->term, false);
                 start_backend(wgs);
             }
@@ -4964,23 +4980,38 @@ void write_aclip(HWND hwnd, int clipboard, char *data, int len)
 {
     HGLOBAL clipdata;
     void *lock;
+    wchar_t *wbuf;
+    int wlen;
 
     if (clipboard != CLIP_SYSTEM)
         return;
 
-    clipdata = GlobalAlloc(GMEM_DDESHARE | GMEM_MOVEABLE, len + 1);
-    if (!clipdata)
+    wlen = MultiByteToWideChar(CP_UTF8, 0, data, len, NULL, 0);
+    if (wlen == 0)
         return;
+    wbuf = snewn(wlen + 1, wchar_t);
+    MultiByteToWideChar(CP_UTF8, 0, data, len, wbuf, wlen);
+    wbuf[wlen] = 0;
+
+    clipdata = GlobalAlloc(GMEM_DDESHARE | GMEM_MOVEABLE,
+                           (wlen + 1) * sizeof(wchar_t));
+    if (!clipdata) {
+        sfree(wbuf);
+        return;
+    }
     lock = GlobalLock(clipdata);
-    if (!lock)
+    if (!lock) {
+        GlobalFree(clipdata);
+        sfree(wbuf);
         return;
-    memcpy(lock, data, len);
-    ((unsigned char *) lock)[len] = 0;
+    }
+    memcpy(lock, wbuf, (wlen + 1) * sizeof(wchar_t));
     GlobalUnlock(clipdata);
+    sfree(wbuf);
 
     if (OpenClipboard(hwnd)) {
         EmptyClipboard();
-        SetClipboardData(CF_TEXT, clipdata);
+        SetClipboardData(CF_UNICODETEXT, clipdata);
         CloseClipboard();
     } else
         GlobalFree(clipdata);
@@ -5631,9 +5662,9 @@ static void wintw_bell(TermWin *tw, int mode)
             char *buf, *otherbuf;
             show_mouseptr(wgs, true);
             buf = dupprintf(
-                "Unable to play sound file\n%s\nUsing default sound instead",
+                "无法播放声音文件\n%s\n使用默认声音代替",
                 bell_wavefile->utf8path);
-            otherbuf = dupprintf("%s Sound Error", appname);
+            otherbuf = dupprintf("%s 声音错误", appname);
             message_box(wgs->term_hwnd, buf, otherbuf,
                         MB_OK | MB_ICONEXCLAMATION, true, 0);
             sfree(buf);

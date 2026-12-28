@@ -653,7 +653,7 @@ static INT_PTR GenericMainDlgProc(HWND hwnd, UINT msg, WPARAM wParam,
             char *err = save_screenshot(
                 hwnd, dialog_box_demo_screenshot_filename);
             if (err) {
-                MessageBox(hwnd, err, "Demo screenshot failure",
+                MessageBox(hwnd, err, "演示截图失败",
                            MB_OK | MB_ICONERROR);
                 sfree(err);
             }

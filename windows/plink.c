@@ -208,7 +208,7 @@ size_t stdin_gotdata(struct handle *h, const void *data, size_t len, int err)
         buf[lenof(buf)-1] = '\0';
         if (buf[strlen(buf)-1] == '\n')
             buf[strlen(buf)-1] = '\0';
-        fprintf(stderr, "Unable to read from standard input: %s\n", buf);
+        fprintf(stderr, "无法从标准输入读取: %s\n", buf);
         cleanup_exit(0);
     }
 
@@ -240,8 +240,8 @@ void stdouterr_sent(struct handle *h, size_t new_backlog, int err, bool close)
         buf[lenof(buf)-1] = '\0';
         if (buf[strlen(buf)-1] == '\n')
             buf[strlen(buf)-1] = '\0';
-        fprintf(stderr, "Unable to write to standard %s: %s\n",
-                (h == stdout_handle ? "output" : "error"), buf);
+        fprintf(stderr, "无法写入标准%s: %s\n",
+                (h == stdout_handle ? "输出" : "错误"), buf);
         cleanup_exit(0);
     }
 
@@ -390,7 +390,7 @@ int main(int argc, char **argv)
             strbuf_free(cmdbuf);
             break;                     /* done with cmdline */
         } else {
-            fprintf(stderr, "plink: unknown option \"%s\"\n", p);
+            fprintf(stderr, "plink: 未知选项 \"%s\"\n", p);
             errors = true;
         }
     }
@@ -399,8 +399,8 @@ int main(int argc, char **argv)
         return 1;
 
     if (!cmdline_host_ok(conf)) {
-        fprintf(stderr, "plink: no valid host name provided\n"
-                "try \"plink --help\" for help\n");
+        fprintf(stderr, "plink: 未提供有效的主机名\n"
+                "尝试 \"plink --help\" 获取帮助\n");
         cmdline_arg_list_free(arglist);
         return 1;
     }
@@ -425,20 +425,20 @@ int main(int argc, char **argv)
     vt = backend_vt_from_proto(conf_get_int(conf, CONF_protocol));
     if (vt == NULL) {
         fprintf(stderr,
-                "Internal fault: Unsupported protocol found\n");
+                "内部错误: 找到不支持的协议\n");
         return 1;
     }
 
     if (vt->flags & BACKEND_NEEDS_TERMINAL) {
         fprintf(stderr,
-                "Plink doesn't support %s, which needs terminal emulation\n",
+                "Plink 不支持 %s，因为它需要终端仿真\n",
                 vt->displayname_lc);
         return 1;
     }
 
     sk_init();
     if (p_WSAEventSelect == NULL) {
-        fprintf(stderr, "Plink requires WinSock 2\n");
+        fprintf(stderr, "Plink 需要 WinSock 2\n");
         return 1;
     }
 
@@ -457,8 +457,8 @@ int main(int argc, char **argv)
 
     if (just_test_share_exists) {
         if (!vt->test_for_upstream) {
-            fprintf(stderr, "Connection sharing not supported for this "
-                    "connection type (%s)'\n", vt->displayname_lc);
+            fprintf(stderr, "此连接类型 (%s) 不支持连接共享\n",
+                    vt->displayname_lc);
             return 1;
         }
         if (vt->test_for_upstream(conf_get_str(conf, CONF_host),
@@ -470,7 +470,7 @@ int main(int argc, char **argv)
 
     if (restricted_acl()) {
         lp_eventlog(console_cli_logpolicy,
-                    "Running with restricted process ACL");
+                    "正在使用受限的进程 ACL 运行");
     }
 
     inhandle = GetStdHandle(STD_INPUT_HANDLE);
@@ -540,7 +540,7 @@ int main(int argc, char **argv)
                              &realhost, nodelay,
                              conf_get_bool(conf, CONF_tcp_keepalives));
         if (error) {
-            fprintf(stderr, "Unable to open connection:\n%s", error);
+            fprintf(stderr, "无法打开连接:\n%s", error);
             sfree(error);
             return 1;
         }
@@ -556,7 +556,7 @@ int main(int argc, char **argv)
 
     exitcode = backend_exitcode(backend);
     if (exitcode < 0) {
-        fprintf(stderr, "Remote process exit code unavailable\n");
+        fprintf(stderr, "无法获取远程进程退出代码\n");
         exitcode = 1;                  /* this is an error condition */
     }
     cleanup_exit(exitcode);

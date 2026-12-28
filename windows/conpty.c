@@ -125,11 +125,11 @@ static size_t conpty_gotdata(
         }
 
         if (err)
-            error_msg = dupprintf("Error reading from console pty: %s",
+            error_msg = dupprintf("从控制台 PTY 读取错误: %s",
                                   win_strerror(err));
         else
             error_msg = dupprintf(
-                "Unexpected end of file reading from console pty");
+                "从控制台 PTY 读取时意外到达文件末尾");
 
         logevent(conpty->logctx, error_msg);
         seat_connection_fatal(conpty->seat, "%s", error_msg);
@@ -146,7 +146,7 @@ static void conpty_sentdata(struct handle *h, size_t new_backlog, int err,
 {
     ConPTY *conpty = (ConPTY *)handle_get_privdata(h);
     if (err) {
-        const char *error_msg = "Error writing to conpty device";
+        const char *error_msg = "写入控制台 PTY 设备错误";
 
         conpty_terminate(conpty);
 
@@ -180,8 +180,8 @@ static char *conpty_init(const BackendVtable *vt, Seat *seat,
     memset(&si, 0, sizeof(si));
 
     if (!init_conpty_api()) {
-        err = dupprintf("Pseudo-console API is not available on this "
-                        "Windows system");
+        err = dupprintf("伪控制台 API 在此"
+                        "Windows 系统上不可用");
         goto out;
     }
 
@@ -204,7 +204,7 @@ static char *conpty_init(const BackendVtable *vt, Seat *seat,
             err = dupprintf("CreatePseudoConsole: %s",
                             win_strerror(HRESULT_CODE(result)));
         else
-            err = dupprintf("CreatePseudoConsole failed: HRESULT=0x%08x",
+            err = dupprintf("CreatePseudoConsole 失败：HRESULT=0x%08x",
                             (unsigned)result);
         goto out;
     }

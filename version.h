@@ -8,6 +8,6 @@
  * default stuff used for local development runs of 'make'.
  */
 
-#define TEXTVER "发布版 0.83-p25-cn1 (便携版 0.25)"
-#define SSHVER "-Release-0-83-Patch25-CN1"
-#define BINARY_VERSION 0,83,25,1
+#define TEXTVER "发布版 0.85-p26-cn1 (便携版 0.26)"
+#define SSHVER "-Release-0-85-Patch26-CN1"
+#define BINARY_VERSION 0,85,26,1
