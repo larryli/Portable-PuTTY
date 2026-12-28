@@ -31,8 +31,8 @@ jobs:
             github.rest.actions.listWorkflowRunArtifacts,
             { owner: context.repo.owner, repo: context.repo.repo,
               run_id: context.payload.workflow_run.id, per_page: 100 });
-          if (!artifacts.some(a => a.name.startsWith('putty'))) {
-            core.info('Not a tag build (no putty* artifacts), skipping release');
+          if (!artifacts.some(a => a.name.startsWith('portable-putty'))) {
+            core.info('Not a tag build (no portable-putty* artifacts), skipping release');
             return;
           }
           core.setOutput('tag', context.payload.workflow_run.head_branch);
@@ -61,7 +61,7 @@ jobs:
       shell: pwsh
       run: |
         $repo = '${{ github.repository }}'
-        gh api "repos/$repo/actions/runs/${{ github.event.workflow_run.id }}/artifacts" --paginate --jq '.artifacts[] | select(.name | startswith("putty")) | "\(.id) \(.name)"' | ForEach-Object {
+        gh api "repos/$repo/actions/runs/${{ github.event.workflow_run.id }}/artifacts" --paginate --jq '.artifacts[] | select(.name | startswith("portable-putty")) | "\(.id) \(.name)"' | ForEach-Object {
           $id, $name = $_ -split ' '
           Write-Host "Downloading $name.zip"
           curl.exe -sS -L -H "Authorization: Bearer $env:GH_TOKEN" -o "$name.zip" "https://api.github.com/repos/$repo/actions/artifacts/$id/zip"
@@ -76,8 +76,8 @@ jobs:
         $tag = '${{ steps.check.outputs.tag }}'
         $names = 'putty','pscp','psftp','plink','pageant','puttygen','puttytel','pterm'
         foreach ($a in '-x64', '', '-arm64') {
-          $files = $names | ForEach-Object { "artifacts/putty$a-$tag/$_.exe" }
-          $files += "putty$a-$tag.zip"
+          $files = $names | ForEach-Object { "artifacts/portable-putty$a-$tag/$_.exe" }
+          $files += "portable-putty$a-$tag.zip"
           build\Release\filehash.exe -o "hashes$a.md" @files
           if ($LASTEXITCODE -ne 0) { throw "filehash failed for platform '$a'" }
         }
@@ -93,4 +93,4 @@ jobs:
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       shell: pwsh
-      run: gh release create '${{ steps.check.outputs.tag }}' --draft --title "PuTTY ${{ steps.check.outputs.tag }}" --notes-file body.md putty-x64-${{ steps.check.outputs.tag }}.zip putty-${{ steps.check.outputs.tag }}.zip putty-arm64-${{ steps.check.outputs.tag }}.zip
+      run: gh release create '${{ steps.check.outputs.tag }}' --draft --title "PuTTY ${{ steps.check.outputs.tag }}" --notes-file body.md portable-putty-x64-${{ steps.check.outputs.tag }}.zip portable-putty-${{ steps.check.outputs.tag }}.zip portable-putty-arm64-${{ steps.check.outputs.tag }}.zip

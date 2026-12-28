@@ -1,11 +1,12 @@
-# AGENTS.md — PuTTY 中文版开发与发布指南
+# AGENTS.md — PuTTY 便携中文版开发与发布指南
 
 本文件供 AI 编码助手在本仓库工作时遵循。与用户当面指示冲突时，以用户当前指示为准。
 
 ## 项目概况
 
-- 本项目是 PuTTY 的中文汉化分支（`origin` = `git@github.com:larryli/PuTTY.git`）
-- 上游为 Simon Tatham 的 PuTTY（remote `upstream` = `https://git.tartarus.org/simon/putty.git`）
+- 本项目是 PuTTY 的便携中文版（`origin` = `git@github.com:larryli/Portable-PuTTY.git`）
+- 中文版 PuTTY 为 `upstream` = `git@github.com:larryli/PuTTY.git`；原始上游为 Simon Tatham 的 PuTTY（`https://git.tartarus.org/simon/putty.git`）
+- 便携化基于 [jakub@kotrla.net](https://jakub.kotrla.net/putty/) 的便携版补丁（当前采用 0.26 补丁），配置由注册表改为程序目录 ini 文件
 - 汉化散布在多个文件，可用 `git grep -lP '\p{Han}'` 列出全部含中文的文件，主要涉及：
   - `windows/*.c`、`windows/*.rc`、`windows/*.rc2`（界面、对话框、菜单、错误提示）
   - `config.c`、`settings.c`、`cmdgen.c`、`console.c`、`sshpubk.c` 等（命令行与配置界面文案）
@@ -48,47 +49,47 @@ cmake --build build --config Release --target putty pscp psftp puttytel plink pa
 
 ```bash
 git fetch upstream --tags
-git tag --sort=-creatordate    # 确认最新上游版本号，如 0.86
+git tag --sort=-creatordate    # 确认目标原始上游版本号，如 0.85
+git checkout <原始上游tag>     # 例如 0.85
 ```
 
-`upstream` 走 https，如网络失败，停止并反馈给用户，不要自行更换协议或反复重试。
+`upstream`（`larryli/PuTTY`）保留了原始上游各版本 tag。如网络失败，停止并反馈给用户，不要自行更换协议或反复重试。
 
-### 2. 创建翻译分支
+### 2. 手工打开便携版补丁
+
+从 [jakub@kotrla.net/putty](https://jakub.kotrla.net/putty/) 获取与目标版本对应的便携版补丁（当前采用 0.26 补丁），手工打开并对照源码逐处应用：主要是 `windows/storage.c`、`windows/pageant.c` 等文件中将注册表读写改为程序目录 ini 文件，保持便携运行特性。补丁与新版上游源码结构常有差异，需手工比对合并，不要直接硬套补丁。
+
+### 3. 创建翻译分支
 
 ```bash
-git checkout -b translate/<tag> <tag>    # 例如 translate/0.86，分支名即上游 tag 名
+git checkout -b translate/<tag> <tag>    # 例如 translate/0.85，分支名即上游 tag 名
 ```
 
-翻译工作分支统一命名为 `translate/<上游tag>`（如 `translate/0.85`，历史分支同理，见 `origin/translate/0.84`）。
+翻译工作分支统一命名为 `translate/<上游tag>`（如 `translate/0.85`，历史分支同理）。
 
-### 3. 合并 master 并解决冲突
+### 4. 合并 master 并解决冲突
 
 ```bash
 git merge master
 ```
 
-冲突通常出现在同一处代码既被上游修改、又被汉化修改（UI 字符串、对话框资源最集中）。逐处解决：**保留上游的新功能与结构，套用中文文案**。不确定时反馈给用户，不要猜测覆盖。
+`master` 是本仓库（`Portable-PuTTY`）的便携中文版主线，携带先前版本的便携化改动与既有中文翻译。冲突通常集中在同一处既被上游修改、又被便携化/汉化修改的代码（UI 字符串、对话框资源、`windows/storage.c`、`windows/pageant.c` 等）。逐处解决：**保留上游新功能与结构，同时保留便携化改动并套用既有中文文案**。不确定时反馈给用户，不要猜测覆盖。
 
-### 4. 分析上游新增代码，补充翻译
+### 5. 合并中文版 master 并解决冲突
 
 ```bash
-git log --oneline master..translate/<tag>     # 上游新增提交
-git diff master...translate/<tag>             # 全部差异
+git merge upstream/master
 ```
 
-- 通读上游新增/修改的提交，找出所有**用户可见**的新字符串：菜单、对话框、按钮、错误提示、puttygen 向导、命令行 usage、关于对话框等
-- 翻译必须遵循 `TERMS.md` 术语表（既有汉化的固定译法），保持术语一致
-- 参照既有汉化文件（`git grep -lP '\p{Han}'`）的用语风格补充翻译
-- 新增的 `.rc` / `.rc2` 资源如有可见文案，一并汉化
-- 文档类（`readme.md` 等）按需同步
+`upstream/master` 为中文版 PuTTY（`larryli/PuTTY`）主线，提供最新中文翻译、`TERMS.md` 术语与打包/CI 策略。逐处解决冲突：**保留便携版改动与上游新功能，采用中文版的中文文案**。合并后检查用户可见的新字符串（菜单、对话框、按钮、错误提示、puttygen 向导、命令行 usage、关于对话框等）是否均已中文化，翻译以 `TERMS.md` 术语表为准，保持与既有用词一致，不要中英混杂；`README.md`、`LICENCE` 等文档按需同步。
 
-### 5. 本地构建与人工测试
+### 6. 本地构建与人工测试
 
 - 至少构建 x64；有条件时 Win32 / ARM64 一并构建验证可编译性
 - 冒烟测试：启动 `putty.exe` 检查界面中文显示、新建/保存会话、实际连接一次；`puttygen`、`pscp`、`plink`、`pageant` 基本功能各过一遍
 - 检查关于对话框中的版本号显示正确
 
-### 6. 修改版本号（`version.h` 与 `readme.md`）
+### 7. 修改版本号（`version.h` 与 `readme.md`）
 
 `version.h`：
 
@@ -108,7 +109,7 @@ git diff master...translate/<tag>             # 全部差异
 
 `readme.md`：同步更新开头“当前版本为 \<主版本\>.\<次版本\> 测试版”一句中的版本号（只写上游版本号，不带 `-cn` 后缀），例如 `0.85` → `0.86`。
 
-### 7. 版本号与 tag 规则
+### 8. 版本号与 tag 规则
 
 - tag **全小写**：`<上游tag>-cn<发布序号>`，如 `0.85-cn1`、`0.85-cn2`、`0.86-cn1`
 - `version.h` 中大小写分场合（历史惯例，见 `0.77-cn1`～`0.85-cn1`）：
@@ -117,7 +118,7 @@ git diff master...translate/<tag>             # 全部差异
   - `BINARY_VERSION`：`0,85,0,1`
 - 同一上游版本的第二次发布递增序号（`0.85-cn2`），此时 `BINARY_VERSION` 末位同步为 `2`
 
-### 8. 合回 master 并推送
+### 9. 合回 master 并推送
 
 ```bash
 git add -A
@@ -129,13 +130,13 @@ git tag -s <tag> -m "升级到<tag>"
 git push origin <tag>
 ```
 
-### 9. 等待 CI 并审核发布
+### 10. 等待 CI 并审核发布
 
 推送 tag 后由 CI 自动处理（见下节），完成后到 GitHub Releases 页面**审核草稿**（可修改标题与说明），确认无误后点击发布。
 
 ## CI 行为（`.github/workflows/`）
 
-- `build.yml`：tag 推送时三平台矩阵编译，`upload-artifact` 自动把 8 个 exe 打成发布 zip（`putty<x64|arm64|-><tag>`），**zip 内不含任何 hash 文件**
+- `build.yml`：tag 推送时三平台矩阵编译，`upload-artifact` 自动把 8 个 exe 打成发布 zip（`portable-putty<x64|arm64|-><tag>`），**zip 内不含任何 hash 文件**
 - `release.yml`：Build 完成后自动触发——下载产物、用项目内置算法（`utils/filehash.c`）计算 24 个 exe + 3 个 zip 的 MD5/SHA1、拼装发布说明、`gh release create --draft` 创建草稿并附上三个 zip
 - runner 为 x64，ARM64 产物无法在其上执行，因此哈希统一由 release job 自建 x64 filehash 完成
 - 使用内置 `secrets.GITHUB_TOKEN`（无需任何手工配置）
